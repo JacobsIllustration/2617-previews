@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<meta name="referrer" content="no-referrer">
+<title>Preview</title>
+<style>
+:root{color-scheme:dark;--ink:#1a1a1a;--gold:#f0b03a}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;background:var(--ink);color:#fff;font:18px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+main{margin:auto;width:100%;max-width:460px;padding:24px}
+h1{margin:0 0 20px;font-size:28px;line-height:1.2}
+label{display:block}
+input[type=password],input[type=text]{width:100%;margin-top:6px;padding:12px 14px;font:inherit;color:#1a1a1a;background:#fff;border:0;border-radius:10px}
+.show{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px}
+.show input{width:20px;height:20px;accent-color:var(--gold)}
+button,a.item{font:inherit;font-weight:600;line-height:1.3;min-height:48px;border-radius:10px;cursor:pointer}
+form button{width:100%;margin-top:8px;border:0;background:var(--gold);color:var(--ink)}
+button:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#msg,#wait{min-height:1.45em;margin:14px 0 0}
+a.item{display:block;margin:0 0 14px;padding:18px 20px;color:#fff;text-decoration:none;border:2px solid var(--gold)}
+a.item small{display:block;margin-top:4px;font-weight:400;font-size:16px;color:#d8d4ca}
+.plain{min-height:44px;padding:0 14px;background:none;color:#fff;border:1px solid #777;font-size:16px}
+#bar{display:flex;align-items:center;gap:14px;padding:6px 12px;padding-top:calc(6px + env(safe-area-inset-top))}
+#bar span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#frame{flex:1;width:100%;min-height:0;border:0;background:#fff}
+</style>
+</head>
+<body>
+<main id="gate">
+  <h1>Preview</h1>
+  <form id="form">
+    <label for="pw">Password</label>
+    <input id="pw" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus>
+    <label class="show"><input id="show" type="checkbox"> Show password</label>
+    <button id="open">Open</button>
+    <p id="msg" role="alert"></p>
+  </form>
+</main>
+<main id="menu" hidden>
+  <h1 id="heading" tabindex="-1"></h1>
+  <div id="items"></div>
+  <button class="plain" id="lock">Lock</button>
+  <p id="wait" role="status"></p>
+</main>
+<div id="bar" hidden><button class="plain" id="back">Back</button><span id="name"></span></div>
+<script>
+'use strict';
+const DATA = {"rounds":1000000,"salt":"smcghhus3Zuxf+eSRqQt4A==","list":"1lcQptOw4FOD8WPKaZz0j4a6k84wLpAV2j+uzE1m2/zS/uuVhdzKOW5jDgFBs/h20dp+OmNPW/hlMqIIrUzA7P/NYTUvwMfgxBs6lX1S9e0HA1jNkfIakmsxq5S5oDkROQ7w4QFzOxN8K3xmIVNC1ez6uQiWNh6IfFvV82WBHEP9GTAS3rS10kY/L8ey1dNRwIFxyvVgoaK0kxC9F3/RDsoQjEtyu3xJodNDzgm4CRmFoxV6CwAujoCTKKQR7pcNSR6957u7KDqfPOQKHh/DXrpMefY1HnL7UbbH90LW5pD7D8z2uioJCEJclfgfZSz/kAXCSxHanfkBw5yCwQ/xwjNiGh9ZVn3Bqy9JrxDmM+hVjx7pdjiFNf+ic5h/P/0KjtDLEHX3TptCCvkaovxIGWy1R5lGjjecBd5c04sWGbux8tAbRPA+ks6fUNaTpUBh0QYPj3t53Sdg+MAPlfr9P7i6WpuJXg=="};
+const $ = id => document.getElementById(id);
+const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const text = s => new TextEncoder().encode(s);
+const STORE = 'k:' + location.pathname;
+let key = null, list = null, request = 0, blobUrl = null;
+
+// AES-256-GCM. The key comes from the password through PBKDF2-SHA-256.
+// A wrong password fails GCM's authentication check, so nothing is decrypted.
+const importKey = raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+async function derive(password) {
+  const base = await crypto.subtle.importKey('raw', text(password), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt:bytes(DATA.salt), iterations:DATA.rounds}, base, 256));
+}
+const decrypt = (k, data, label) => crypto.subtle.decrypt({name:'AES-GCM', iv:data.subarray(0, 12), additionalData:text(label)}, k, data.subarray(12));
+const clean = s => s.toLowerCase().trim().replace(/[\s\-\u2010-\u2015]+/g, '-');
+
+const store = {
+  get() { try { return sessionStorage.getItem(STORE); } catch { return null; } },
+  set(v) { try { v ? sessionStorage.setItem(STORE, v) : sessionStorage.removeItem(STORE); } catch { /* storage can be blocked */ } }
+};
+
+async function unlock(raw) {
+  const k = await importKey(raw);
+  list = JSON.parse(new TextDecoder().decode(await decrypt(k, bytes(DATA.list), 'list')));
+  key = k;
+  $('heading').textContent = list.heading;
+  $('items').replaceChildren(...list.items.map((item, i) => {
+    const a = document.createElement('a'), small = document.createElement('small');
+    a.className = 'item'; a.href = '#' + (i + 1); a.textContent = item.title;
+    small.textContent = item.note; a.append(small);
+    return a;
+  }));
+  $('gate').hidden = true; $('pw').value = '';
+  await route();
+}
+
+function closeFrame() {
+  $('frame')?.remove();
+  if (blobUrl) URL.revokeObjectURL(blobUrl);
+  blobUrl = null; $('bar').hidden = true;
+}
+
+async function route() {
+  if (!key) return;
+  const mine = ++request, item = list.items[location.hash.slice(1) - 1];
+  closeFrame(); $('menu').hidden = false; $('wait').textContent = '';
+  if (!item) return $('heading').focus();
+  $('wait').textContent = 'Loading ' + item.title + '…';
+  try {
+    const res = await fetch(item.file);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const page = await decrypt(key, new Uint8Array(await res.arrayBuffer()), 'page');
+    if (mine !== request) return;
+    blobUrl = URL.createObjectURL(new Blob([page], {type:'text/html;charset=utf-8'}));
+    const frame = document.createElement('iframe');
+    frame.id = 'frame'; frame.title = item.title; frame.allow = 'fullscreen; autoplay';
+    frame.onload = () => frame.focus();
+    frame.src = blobUrl;
+    $('name').textContent = item.title;
+    $('menu').hidden = true; $('bar').hidden = false; $('wait').textContent = '';
+    document.body.append(frame);
+  } catch (e) {
+    if (mine === request) $('wait').textContent = 'That page did not load. Check the connection, then reload this page.';
+  }
+}
+
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  $('open').disabled = true; $('msg').textContent = 'Checking…';
+  try {
+    const raw = await derive(clean($('pw').value));
+    await unlock(raw);
+    store.set(btoa(String.fromCharCode(...raw)));
+    $('msg').textContent = '';
+  } catch {
+    $('msg').textContent = 'That password did not work. Check the spelling and try again.';
+    $('pw').select();
+  }
+  $('open').disabled = false;
+};
+$('show').onchange = e => { $('pw').type = e.target.checked ? 'text' : 'password'; };
+$('lock').onclick = () => { store.set(null); location.replace(location.pathname); };
+$('back').onclick = () => { location.hash = ''; };
+addEventListener('hashchange', route);
+
+if (!window.crypto?.subtle) { $('msg').textContent = 'Open this page over https in a current browser.'; $('open').disabled = true; }
+else if (store.get()) unlock(bytes(store.get())).catch(() => store.set(null));
+</script>
+</body>
+</html>
