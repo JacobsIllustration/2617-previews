@@ -51,7 +51,7 @@ a.item small{display:block;margin-top:4px;font-weight:400;font-size:16px;color:#
 <div id="bar" hidden><button class="plain" id="back">Back</button><span id="name"></span></div>
 <script>
 'use strict';
-const DATA = {"rounds":1000000,"salt":"smcghhus3Zuxf+eSRqQt4A==","list":"1lcQptOw4FOD8WPKaZz0j4a6k84wLpAV2j+uzE1m2/zS/uuVhdzKOW5jDgFBs/h20dp+OmNPW/hlMqIIrUzA7P/NYTUvwMfgxBs6lX1S9e0HA1jNkfIakmsxq5S5oDkROQ7w4QFzOxN8K3xmIVNC1ez6uQiWNh6IfFvV82WBHEP9GTAS3rS10kY/L8ey1dNRwIFxyvVgoaK0kxC9F3/RDsoQjEtyu3xJodNDzgm4CRmFoxV6CwAujoCTKKQR7pcNSR6957u7KDqfPOQKHh/DXrpMefY1HnL7UbbH90LW5pD7D8z2uioJCEJclfgfZSz/kAXCSxHanfkBw5yCwQ/xwjNiGh9ZVn3Bqy9JrxDmM+hVjx7pdjiFNf+ic5h/P/0KjtDLEHX3TptCCvkaovxIGWy1R5lGjjecBd5c04sWGbux8tAbRPA+ks6fUNaTpUBh0QYPj3t53Sdg+MAPlfr9P7i6WpuJXg=="};
+const DATA = {"rounds":1000000,"salt":"9rwZOUba6X8ewEv6GL/UZw==","list":"NhfaH/bNKZYpkTD+g7CUZn2yXUadS/jGweSP7idVO+KmRbFiJC0xStHwA0MrJFKiauuE9+LFzkunF2nsUuYP6BzAtooYicWIbErcTtkSh8/wnl2rF+c+9pV48rsOnYhEhlSR7revPOny0wbtHa6HCJmEqNapk09gIgm8iOLKx1anpcnfFhVOKy9JrGd6YPpWXC/9/EOKRokRU8yWTD9AVjUE3y/wPB85/vu/Vgg5KdcXhHVj9pJS+Lf6f1VEzDoWnsTeR3gX97KP0Gc8Ypdj7mQCC1sWZhQ+HsnW/1bRTQr66jJRAOdbxypZW4e7o4E0LjuWgJsI51X5xOkbX1GCKdajKCGnKQklmfTtw8NPBxNnIN3yfibMTitCLgGriGuSQ3yW+TR3Jcsv5ZG3/WGHewaM8yYfCZU7RK15pcnUjq5g4fgEDoxWkUKmONt2MDuy/OBUkFCk5ZK090TY7Vm/iOaMu4EeOg=="};
 const $ = id => document.getElementById(id);
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const text = s => new TextEncoder().encode(s);
