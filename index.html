@@ -27,6 +27,8 @@ a.item{display:block;margin:0 0 14px;padding:18px 20px;color:#fff;text-decoratio
 a.item small{display:block;margin-top:4px;font-weight:400;font-size:16px;color:#d8d4ca}
 .plain{min-height:44px;padding:0 14px;background:none;color:#fff;border:1px solid #777;font-size:16px}
 #bar{display:flex;align-items:center;gap:14px;padding:6px 12px;padding-top:calc(6px + env(safe-area-inset-top))}
+#bar button{flex:none}
+#bar .full{margin-left:auto}
 #bar span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #frame{flex:1;width:100%;min-height:0;border:0;background:#fff}
 </style>
@@ -45,13 +47,14 @@ a.item small{display:block;margin-top:4px;font-weight:400;font-size:16px;color:#
 <main id="menu" hidden>
   <h1 id="heading" tabindex="-1"></h1>
   <div id="items"></div>
+  <button class="plain full" hidden>Full screen</button>
   <button class="plain" id="lock">Lock</button>
   <p id="wait" role="status"></p>
 </main>
-<div id="bar" hidden><button class="plain" id="back">Back</button><span id="name"></span></div>
+<div id="bar" hidden><button class="plain" id="back">Back</button><span id="name"></span><button class="plain full" hidden>Full screen</button></div>
 <script>
 'use strict';
-const DATA = {"rounds":1000000,"salt":"9rwZOUba6X8ewEv6GL/UZw==","list":"NhfaH/bNKZYpkTD+g7CUZn2yXUadS/jGweSP7idVO+KmRbFiJC0xStHwA0MrJFKiauuE9+LFzkunF2nsUuYP6BzAtooYicWIbErcTtkSh8/wnl2rF+c+9pV48rsOnYhEhlSR7revPOny0wbtHa6HCJmEqNapk09gIgm8iOLKx1anpcnfFhVOKy9JrGd6YPpWXC/9/EOKRokRU8yWTD9AVjUE3y/wPB85/vu/Vgg5KdcXhHVj9pJS+Lf6f1VEzDoWnsTeR3gX97KP0Gc8Ypdj7mQCC1sWZhQ+HsnW/1bRTQr66jJRAOdbxypZW4e7o4E0LjuWgJsI51X5xOkbX1GCKdajKCGnKQklmfTtw8NPBxNnIN3yfibMTitCLgGriGuSQ3yW+TR3Jcsv5ZG3/WGHewaM8yYfCZU7RK15pcnUjq5g4fgEDoxWkUKmONt2MDuy/OBUkFCk5ZK090TY7Vm/iOaMu4EeOg=="};
+const DATA = {"rounds":1000000,"salt":"Zyt8Baj5uhRl8gb6ilOL9A==","list":"eL/fFDcZdLjwu02CL4gjon5Q9lLZm8i0C1cGrBSVXDgSOoz2HRcrmmptptBItQM3N35KmVFhiHefOO2v4PxY1nn8S1fxkOLuHjQz6LC8q9A3mLPXtwT7+AmeIgmqyZdibWL2avOA/SUprQ3cpJSIRarzj8bTxQLVsP7V3gMgGJO8HX7+2wOjz7hvWO6ev96Kvdsmsp9iRjJ/09VTBD0SgOB6F/13ANcc3l6s9qW7CZUo2zOVcYcrtsST0C7j5H8r+IDQB5qXFHP5Qml85voVD1DmhI2r+qeckN4pDyGwfNvbp6EmoJ4BPdGGolUqZzZ11Y4vzNqfYsJUDSM2V6yLHwXd2z63TXr6NB+2uu9gvaE/dCl4P+rnMNWIK27U+iUNNCtUkcH2GWihim5L4otu85j1cEsinXoR+swZVvQPIOEHf4Gy3esHhiXPSM5LhxINZ/JSUstxWhrTtlhdnU9YeiagYdk8iA=="};
 const $ = id => document.getElementById(id);
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const text = s => new TextEncoder().encode(s);
@@ -136,6 +139,24 @@ $('show').onchange = e => { $('pw').type = e.target.checked ? 'text' : 'password
 $('lock').onclick = () => { store.set(null); location.replace(location.pathname); };
 $('back').onclick = () => { location.hash = ''; };
 addEventListener('hashchange', route);
+
+// Full screen covers the whole page, not the frame, so it stays on while moving between the menu and the pages.
+// iPhones do not offer it to web pages, so the buttons stay hidden there. Older iPads need the webkit names.
+const root = document.documentElement, fullButtons = document.querySelectorAll('.full');
+const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const canFull = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+function showFull() { for (const b of fullButtons) b.textContent = isFull() ? 'Exit full screen' : 'Full screen'; }
+for (const b of fullButtons) {
+  b.hidden = !canFull;
+  b.onclick = async () => {
+    try {
+      if (isFull()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else await (root.requestFullscreen ? root.requestFullscreen({navigationUI:'hide'}) : root.webkitRequestFullscreen());
+    } catch { /* the browser refused, so the page stays as it was */ }
+    $('frame')?.focus();
+  };
+}
+for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, showFull);
 
 if (!window.crypto?.subtle) { $('msg').textContent = 'Open this page over https in a current browser.'; $('open').disabled = true; }
 else if (store.get()) unlock(bytes(store.get())).catch(() => store.set(null));
