@@ -18,18 +18,12 @@ label{display:block}
 input[type=password],input[type=text]{width:100%;margin-top:6px;padding:12px 14px;font:inherit;color:#1a1a1a;background:#fff;border:0;border-radius:10px}
 .show{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px}
 .show input{width:20px;height:20px;accent-color:var(--gold)}
-button,a.item{font:inherit;font-weight:600;line-height:1.3;min-height:48px;border-radius:10px;cursor:pointer}
+button{font:inherit;font-weight:600;line-height:1.3;min-height:48px;border-radius:10px;cursor:pointer}
 form button{width:100%;margin-top:8px;border:0;background:var(--gold);color:var(--ink)}
 button:disabled{opacity:.6;cursor:default}
 :focus-visible{outline:3px solid #fff;outline-offset:3px}
-#msg,#wait{min-height:1.45em;margin:14px 0 0}
-a.item{display:block;margin:0 0 14px;padding:18px 20px;color:#fff;text-decoration:none;border:2px solid var(--gold)}
-a.item small{display:block;margin-top:4px;font-weight:400;font-size:16px;color:#eeeae0}
-.plain{min-height:44px;padding:0 14px;background:none;color:#fff;border:1px solid #c9ccd0;font-size:16px}
+#msg{min-height:1.45em;margin:14px 0 0}
 #frame{position:fixed;inset:0;width:100%;height:100%;border:0;background:var(--ground)}
-.float{position:fixed;z-index:1;background:var(--ink);border-color:#fff}
-#back{top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left))}
-#full{right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
@@ -43,23 +37,15 @@ a.item small{display:block;margin-top:4px;font-weight:400;font-size:16px;color:#
     <p id="msg" role="alert"></p>
   </form>
 </main>
-<main id="menu" hidden>
-  <h1 id="heading" tabindex="-1"></h1>
-  <div id="items"></div>
-  <button class="plain" id="lock">Lock</button>
-  <p id="wait" role="status"></p>
-</main>
-<button class="plain float" id="back" hidden>Back</button>
-<button class="plain float" id="full" hidden>Full screen</button>
 <script>
 'use strict';
-const DATA = {"rounds":1000000,"salt":"9c9FTqZyJOyyjAaVlGb8VQ==","list":"02kCZbFv843zswR6n3D1/xL1xgNs2vK20iVGCt6/LntjlRHyQELMBNj67gJRi+l1xCxO6Gshy0CR9X7JKiFX3YikhxWoFiYkug5xIsxdVu/AMmDo51ilneoII6mlEBk9bnc2DVegyuPhjyyz2e8c7gMV9MBSRlBKvytfmdPAvpFVzty2WMrktzsUQgXF0sS4T678vZGukH5eS8uM7KyYGmXxR1p7uEyd2oymU6Nynvk3uFrlTsjHgjYqczalLN4LHLEM3nkifNKrQtRrv5R0euhUJY7bLZpSBLjeYTnmjxL6obq2tJkvEjfC4cJcZyDnDsgwNuq6pLBf1ITD+Fi9bz8wiC+Gwidi3Vi5U/REIsAMjHPe5FxQY163w16smqCTdBhPCDvIgK2mbF/sL/CbNXD73VfFRe04j4BHRwfuqXwP0KEXIPwjjEOIEoQpEP0ui4qOghYN0SNk5PAtGFVuyZ50mLivxA=="};
+const DATA = {"rounds":1000000,"salt":"zaf6jqGmzs2BMPpJ+vvnVA==","list":"lsurZzuB2OkeEDGhqeHi7ne/2xA1/GZ8Ct0POGaf8juXH7tSLCCGu3BET2X3SC3iThB0y0w4CcOOxXW3n9bDF3Vh2j0Z8GRt9AXOHHf7Ku2Xj4TwJK1MyVgYl6yFItUmHlwrRojEe5+Maj93lnp5iwRKXSraWtDUAnHOEB66zO+MqzBydQ=="};
 const $ = id => document.getElementById(id);
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const text = s => new TextEncoder().encode(s);
-const canFull = document.fullscreenEnabled || document.webkitFullscreenEnabled;
 const STORE = 'k:' + location.pathname;
-let key = null, list = null, request = 0, blobUrl = null;
+let key = null, list = null;
+const urls = {};
 
 // AES-256-GCM. The key comes from the password through PBKDF2-SHA-256.
 // A wrong password fails GCM's authentication check, so nothing is decrypted.
@@ -76,58 +62,36 @@ const store = {
   set(v) { try { v ? sessionStorage.setItem(STORE, v) : sessionStorage.removeItem(STORE); } catch { /* storage can be blocked */ } }
 };
 
+// Decrypts a page the first time it is asked for and returns an address a frame can load.
+const page = file => urls[file] ??= (async () => {
+  const res = await fetch(file);
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const html = await decrypt(key, new Uint8Array(await res.arrayBuffer()), 'page');
+  return URL.createObjectURL(new Blob([html], {type:'text/html;charset=utf-8'}));
+})().catch(e => { delete urls[file]; throw e; });
+
 async function unlock(raw) {
   const k = await importKey(raw);
   list = JSON.parse(new TextDecoder().decode(await decrypt(k, bytes(DATA.list), 'list')));
   key = k;
-  $('heading').textContent = list.heading;
-  $('items').replaceChildren(...list.items.map((item, i) => {
-    const a = document.createElement('a'), small = document.createElement('small');
-    a.className = 'item'; a.href = '#' + (i + 1); a.textContent = item.title;
-    small.textContent = item.note; a.append(small);
-    return a;
-  }));
+}
+// The home page fills the window. It opens the other pages itself, by asking for them with previewPage(id).
+async function openHome() {
+  const frame = document.createElement('iframe');
+  frame.src = await page(list.home); frame.id = 'frame'; frame.title = list.title; frame.allow = 'fullscreen; autoplay';
+  frame.onload = () => {
+    const lock = frame.contentDocument.querySelector('[data-preview-lock]');
+    lock.hidden = false; lock.onclick = () => { store.set(null); location.replace(location.pathname); };
+    frame.focus();
+  };
   $('gate').hidden = true; $('pw').value = '';
-  await route();
+  document.body.append(frame);
 }
-
-function closeFrame() {
-  $('frame')?.remove();
-  if (blobUrl) URL.revokeObjectURL(blobUrl);
-  blobUrl = null; $('back').hidden = true; $('full').hidden = !canFull;
-}
-
-// A page can carry its own buttons so nothing floats over it: [data-preview-back] (hidden until shown here)
-// and [data-preview-full], which the page wires up itself. Without them, the buttons on this page are used.
-function fitButtons(doc) {
-  const back = doc.querySelector('[data-preview-back]');
-  if (back) { back.hidden = false; back.addEventListener('click', goBack); $('back').hidden = true; }
-  if (doc.querySelector('[data-preview-full]')) $('full').hidden = true;
-}
-const goBack = () => { location.hash = ''; };
-
-async function route() {
-  if (!key) return;
-  const mine = ++request, item = list.items[location.hash.slice(1) - 1];
-  closeFrame(); $('menu').hidden = false; $('wait').textContent = '';
-  if (!item) return $('heading').focus();
-  $('wait').textContent = 'Loading ' + item.title + '…';
-  try {
-    const res = await fetch(item.file);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const page = await decrypt(key, new Uint8Array(await res.arrayBuffer()), 'page');
-    if (mine !== request) return;
-    blobUrl = URL.createObjectURL(new Blob([page], {type:'text/html;charset=utf-8'}));
-    const frame = document.createElement('iframe');
-    frame.id = 'frame'; frame.title = item.title; frame.allow = 'fullscreen; autoplay';
-    frame.onload = () => { fitButtons(frame.contentDocument); frame.focus(); };
-    frame.src = blobUrl;
-    $('menu').hidden = true; $('back').hidden = false; $('wait').textContent = '';
-    document.body.append(frame);
-  } catch (e) {
-    if (mine === request) $('wait').textContent = 'That page did not load. Check the connection, then reload this page.';
-  }
-}
+window.previewPage = async id => {
+  if (!Object.hasOwn(list.pages, id)) throw new Error('no page');
+  return page(list.pages[id]);
+};
+const noLoad = 'The page did not load. Check the connection, then reload.';
 
 $('form').onsubmit = async e => {
   e.preventDefault();
@@ -136,7 +100,8 @@ $('form').onsubmit = async e => {
     const raw = await derive(clean($('pw').value));
     await unlock(raw);
     store.set(btoa(String.fromCharCode(...raw)));
-    $('msg').textContent = '';
+    $('msg').textContent = 'Loading…';
+    await openHome().catch(() => { $('msg').textContent = noLoad; });
   } catch {
     $('msg').textContent = 'That password did not work. Check the spelling and try again.';
     $('pw').select();
@@ -144,27 +109,8 @@ $('form').onsubmit = async e => {
   $('open').disabled = false;
 };
 $('show').onchange = e => { $('pw').type = e.target.checked ? 'text' : 'password'; };
-$('lock').onclick = () => { store.set(null); location.replace(location.pathname); };
-$('back').onclick = goBack;
-addEventListener('hashchange', route);
-
-// Full screen covers the whole page, not the frame, so it stays on while moving between the menu and the pages.
-// iPhones do not offer it to web pages, so the button stays hidden there. Older iPads need the webkit names.
-const root = document.documentElement;
-const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
-function showFull() { $('full').textContent = isFull() ? 'Exit full screen' : 'Full screen'; }
-$('full').hidden = !canFull;
-$('full').onclick = async () => {
-  try {
-    if (isFull()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-    else await (root.requestFullscreen ? root.requestFullscreen({navigationUI:'hide'}) : root.webkitRequestFullscreen());
-  } catch { /* the browser refused, so the page stays as it was */ }
-  $('frame')?.focus();
-};
-for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, showFull);
-
 if (!window.crypto?.subtle) { $('msg').textContent = 'Open this page over https in a current browser.'; $('open').disabled = true; }
-else if (store.get()) unlock(bytes(store.get())).catch(() => store.set(null));
+else if (store.get()) unlock(bytes(store.get())).then(() => openHome().catch(() => { $('msg').textContent = noLoad; }), () => store.set(null));
 </script>
 </body>
 </html>
