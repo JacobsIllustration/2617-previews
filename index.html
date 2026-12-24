@@ -7,11 +7,11 @@
 <meta name="referrer" content="no-referrer">
 <title>Preview</title>
 <style>
-:root{color-scheme:dark;--ink:#1a1a1a;--gold:#f0b03a}
+:root{color-scheme:dark;--ink:#1a1a1a;--ground:#464c53;--gold:#f0b03a}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;display:flex;flex-direction:column;background:var(--ink);color:#fff;font:18px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+body{margin:0;display:flex;flex-direction:column;background:var(--ground);color:#fff;font:18px/1.45 Arial,Helvetica,sans-serif}
 main{margin:auto;width:100%;max-width:460px;padding:24px}
 h1{margin:0 0 20px;font-size:28px;line-height:1.2}
 label{display:block}
@@ -24,13 +24,12 @@ button:disabled{opacity:.6;cursor:default}
 :focus-visible{outline:3px solid #fff;outline-offset:3px}
 #msg,#wait{min-height:1.45em;margin:14px 0 0}
 a.item{display:block;margin:0 0 14px;padding:18px 20px;color:#fff;text-decoration:none;border:2px solid var(--gold)}
-a.item small{display:block;margin-top:4px;font-weight:400;font-size:16px;color:#d8d4ca}
-.plain{min-height:44px;padding:0 14px;background:none;color:#fff;border:1px solid #777;font-size:16px}
-#bar{display:flex;align-items:center;gap:14px;padding:6px 12px;padding-top:calc(6px + env(safe-area-inset-top))}
-#bar button{flex:none}
-#bar .full{margin-left:auto}
-#bar span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#frame{flex:1;width:100%;min-height:0;border:0;background:#fff}
+a.item small{display:block;margin-top:4px;font-weight:400;font-size:16px;color:#eeeae0}
+.plain{min-height:44px;padding:0 14px;background:none;color:#fff;border:1px solid #c9ccd0;font-size:16px}
+#frame{position:fixed;inset:0;width:100%;height:100%;border:0;background:var(--ground)}
+.float{position:fixed;z-index:1;background:var(--ink);border-color:#fff}
+#back{top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left))}
+#full{right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
@@ -47,17 +46,18 @@ a.item small{display:block;margin-top:4px;font-weight:400;font-size:16px;color:#
 <main id="menu" hidden>
   <h1 id="heading" tabindex="-1"></h1>
   <div id="items"></div>
-  <button class="plain full" hidden>Full screen</button>
   <button class="plain" id="lock">Lock</button>
   <p id="wait" role="status"></p>
 </main>
-<div id="bar" hidden><button class="plain" id="back">Back</button><span id="name"></span><button class="plain full" hidden>Full screen</button></div>
+<button class="plain float" id="back" hidden>Back</button>
+<button class="plain float" id="full" hidden>Full screen</button>
 <script>
 'use strict';
-const DATA = {"rounds":1000000,"salt":"Zyt8Baj5uhRl8gb6ilOL9A==","list":"eL/fFDcZdLjwu02CL4gjon5Q9lLZm8i0C1cGrBSVXDgSOoz2HRcrmmptptBItQM3N35KmVFhiHefOO2v4PxY1nn8S1fxkOLuHjQz6LC8q9A3mLPXtwT7+AmeIgmqyZdibWL2avOA/SUprQ3cpJSIRarzj8bTxQLVsP7V3gMgGJO8HX7+2wOjz7hvWO6ev96Kvdsmsp9iRjJ/09VTBD0SgOB6F/13ANcc3l6s9qW7CZUo2zOVcYcrtsST0C7j5H8r+IDQB5qXFHP5Qml85voVD1DmhI2r+qeckN4pDyGwfNvbp6EmoJ4BPdGGolUqZzZ11Y4vzNqfYsJUDSM2V6yLHwXd2z63TXr6NB+2uu9gvaE/dCl4P+rnMNWIK27U+iUNNCtUkcH2GWihim5L4otu85j1cEsinXoR+swZVvQPIOEHf4Gy3esHhiXPSM5LhxINZ/JSUstxWhrTtlhdnU9YeiagYdk8iA=="};
+const DATA = {"rounds":1000000,"salt":"hY1jk3uH4E9lvGFjzoUR0A==","list":"umSo9j3R9OgtZcw1SyF5APOBFkPdKQoafgtthaEzCFER8PndoVkQBBZ5uYucQrGUWddBPFFxZNra+SJPGJSqOt0IM0PtlqyA3Xk0e6d6pxd7DBzwv02NRQ+7Oo4tkjQx37ylXLpTjpJ9SvJt0cf/slQ2cTDaqGufATVihiZ8d/6JwufohSGEYF+dlO6hVTxG7gDIOASE3kCwBcuYd0f6h2/WaSiADcJMVwA0Jzm6BljqgwKZMIMYUPtpBUcmfyrRHpKCevnf35KVDx0N1EE8AkFFR96+t7xL1OHvgjlXkf5TsG8gg0mjyHWUNCDrZ1LxmJBVxpYqOGQd2sWmE/TJSAKZMydbT5Y7lwTRcnq0wHN71FnUp8dmN43PZTkInez2CrvMYJBOyBhRwQSxAklmHFtOTFjd3sL956OrP+HytJ/Tl2eBdtNHb0EFAFR3+z5Va7hhWrvC0MU6SQyT226C92U7A1VPdw=="};
 const $ = id => document.getElementById(id);
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const text = s => new TextEncoder().encode(s);
+const canFull = document.fullscreenEnabled || document.webkitFullscreenEnabled;
 const STORE = 'k:' + location.pathname;
 let key = null, list = null, request = 0, blobUrl = null;
 
@@ -94,8 +94,17 @@ async function unlock(raw) {
 function closeFrame() {
   $('frame')?.remove();
   if (blobUrl) URL.revokeObjectURL(blobUrl);
-  blobUrl = null; $('bar').hidden = true;
+  blobUrl = null; $('back').hidden = true; $('full').hidden = !canFull;
 }
+
+// A page can carry its own buttons so nothing floats over it: [data-preview-back] (hidden until shown here)
+// and [data-preview-full], which the page wires up itself. Without them, the buttons on this page are used.
+function fitButtons(doc) {
+  const back = doc.querySelector('[data-preview-back]');
+  if (back) { back.hidden = false; back.addEventListener('click', goBack); $('back').hidden = true; }
+  if (doc.querySelector('[data-preview-full]')) $('full').hidden = true;
+}
+const goBack = () => { location.hash = ''; };
 
 async function route() {
   if (!key) return;
@@ -111,10 +120,9 @@ async function route() {
     blobUrl = URL.createObjectURL(new Blob([page], {type:'text/html;charset=utf-8'}));
     const frame = document.createElement('iframe');
     frame.id = 'frame'; frame.title = item.title; frame.allow = 'fullscreen; autoplay';
-    frame.onload = () => frame.focus();
+    frame.onload = () => { fitButtons(frame.contentDocument); frame.focus(); };
     frame.src = blobUrl;
-    $('name').textContent = item.title;
-    $('menu').hidden = true; $('bar').hidden = false; $('wait').textContent = '';
+    $('menu').hidden = true; $('back').hidden = false; $('wait').textContent = '';
     document.body.append(frame);
   } catch (e) {
     if (mine === request) $('wait').textContent = 'That page did not load. Check the connection, then reload this page.';
@@ -137,25 +145,22 @@ $('form').onsubmit = async e => {
 };
 $('show').onchange = e => { $('pw').type = e.target.checked ? 'text' : 'password'; };
 $('lock').onclick = () => { store.set(null); location.replace(location.pathname); };
-$('back').onclick = () => { location.hash = ''; };
+$('back').onclick = goBack;
 addEventListener('hashchange', route);
 
 // Full screen covers the whole page, not the frame, so it stays on while moving between the menu and the pages.
-// iPhones do not offer it to web pages, so the buttons stay hidden there. Older iPads need the webkit names.
-const root = document.documentElement, fullButtons = document.querySelectorAll('.full');
+// iPhones do not offer it to web pages, so the button stays hidden there. Older iPads need the webkit names.
+const root = document.documentElement;
 const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
-const canFull = document.fullscreenEnabled || document.webkitFullscreenEnabled;
-function showFull() { for (const b of fullButtons) b.textContent = isFull() ? 'Exit full screen' : 'Full screen'; }
-for (const b of fullButtons) {
-  b.hidden = !canFull;
-  b.onclick = async () => {
-    try {
-      if (isFull()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-      else await (root.requestFullscreen ? root.requestFullscreen({navigationUI:'hide'}) : root.webkitRequestFullscreen());
-    } catch { /* the browser refused, so the page stays as it was */ }
-    $('frame')?.focus();
-  };
-}
+function showFull() { $('full').textContent = isFull() ? 'Exit full screen' : 'Full screen'; }
+$('full').hidden = !canFull;
+$('full').onclick = async () => {
+  try {
+    if (isFull()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else await (root.requestFullscreen ? root.requestFullscreen({navigationUI:'hide'}) : root.webkitRequestFullscreen());
+  } catch { /* the browser refused, so the page stays as it was */ }
+  $('frame')?.focus();
+};
 for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, showFull);
 
 if (!window.crypto?.subtle) { $('msg').textContent = 'Open this page over https in a current browser.'; $('open').disabled = true; }
